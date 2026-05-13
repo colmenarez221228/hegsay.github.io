@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafio Innovacion Pro - Quiz Educativo</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #a855f7;
+            --bg: #0f172a;
+            --card: #1e293b;
+            --text: #f8fafc;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            background-color: var(--card);
+            padding: 2rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+            width: 90%;
+            max-width: 600px;
+            text-align: center;
+            position: relative;
+        }
+
+        /* Pantallas */
+        .screen { display: none; }
+        .active { display: block; animation: fadeIn 0.5s ease; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { font-size: 2.5rem; margin-bottom: 1rem; background: linear-gradient(to right, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+
+        .btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            font-size: 1.1rem;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            transition: transform 0.2s, hover 0.2s;
+            margin: 10px;
+        }
+
+        .btn:hover { transform: scale(1.05); filter: brightness(1.1); }
+        .btn:disabled { background: #475569; cursor: not-allowed; }
+
+        /* Estilo de Preguntas */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .option-btn {
+            background-color: #334155;
+            color: white;
+            border: 2px solid transparent;
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1rem;
+        }
+
+        .option-btn:hover { background-color: #475569; }
+        .correct { background-color: var(--success) !important; border-color: white; }
+        .wrong { background-color: var(--error) !important; border-color: white; }
+        .hidden { visibility: hidden; }
+
+        /* Header de Juego */
+        .game-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-weight: bold;
+            color: #94a3b8;
+        }
+
+        #wildcard-btn { background: #f59e0b; font-size: 0.9rem; padding: 8px 15px; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Pantalla de Inicio -->
+        <div id="start-screen" class="screen active">
+            <h1>Innovación Tecnológica</h1>
+            <p>Demuestra tus conocimientos en el test de vanguardia.</p>
+            <p style="color: #94a3b8; margin-bottom: 2rem;">20 Preguntas | Comodín 50/50 | Sin errores</p>
+            <button class="btn" onclick="startGame()">Iniciar Desafío</button>
+            <p style="color: #94a3b8; margin-bottom: 2rem;">Elaborado por Hegsay Colmenarez</p>
+        </div>
+
+        <!-- Pantalla de Juego -->
+        <div id="quiz-screen" class="screen">
+            <div class="game-stats">
+                <span>Puntos: <span id="score">0</span></span>
+                <button id="wildcard-btn" class="btn" onclick="useWildcard()">Comodín 50/50</button>
+                <span>Pregunta: <span id="q-count">1</span>/20</span>
+            </div>
+            <h2 id="question-text">Pregunta aquí</h2>
+            <div class="options-grid" id="options-container">
+                <!-- Botones generados por JS -->
+            </div>
+        </div>
+
+        <!-- Pantalla Game Over / Victoria -->
+        <div id="end-screen" class="screen">
+            <h2 id="end-title">¡Juego Terminado!</h2>
+            <p id="end-msg"></p>
+            <button class="btn" onclick="resetGame()">Reintentar desde el inicio</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            { q: "¿Qué es la innovación tecnológica?", a: ["Crear algo nuevo o mejorar lo existente", "Copiar una idea vieja", "Vender productos caros", "No cambiar nada"], c: 0 },
+            { q: "¿Qué significa 'I+D'?", a: ["Internet y Datos", "Investigación y Desarrollo", "Invento y Dinero", "Idea y Diseño"], c: 1 },
+            { q: "¿Qué es una patente?", a: ["Un tipo de virus", "Un permiso de conducir", "Derecho exclusivo sobre un invento", "Un componente de PC"], c: 2 },
+            { q: "¿Cuál es un ejemplo de innovación disruptiva?", a: ["El carruaje", "Netflix frente a Blockbuster", "Un lápiz nuevo", "Papel reciclado"], c: 1 },
+            { q: "¿Qué es la Inteligencia Artificial?", a: ["Robots que barren", "Sistemas que imitan procesos humanos", "Un buscador web", "Electricidad inteligente"], c: 1 },
+            { q: "¿Para qué sirve el Big Data?", a: ["Hacer fotos", "Analizar grandes volúmenes de datos", "Limpiar el disco duro", "Jugar online"], c: 1 },
+            { q: "¿Qué tecnología permite la 'nube'?", a: ["Almacenar datos en internet", "Pronosticar el clima", "Volar drones", "Mejorar la vista"], c: 0 },
+            { q: "¿Qué es el Internet de las Cosas (IoT)?", a: ["Vender cosas por internet", "Objetos conectados a la red", "Navegar más rápido", "Cables submarinos"], c: 1 },
+            { q: "La impresión 3D también se conoce como...", a: ["Corte láser", "Manufactura aditiva", "Escaneo digital", "Fotocopia Pro"], c: 1 },
+            { q: "¿Qué es la realidad aumentada?", a: ["Un mundo 100% virtual", "Elementos digitales sobre el mundo real", "Lentes de sol", "Cámaras antiguas"], c: 1 },
+            { q: "¿Qué es la nanotecnología?", a: ["Tecnología muy grande", "Tecnología a escala microscópica", "Microchips de madera", "Programar en Java"], c: 1 },
+            { q: "¿Qué promueve la 'Transformación Digital'?", a: ["Comprar más papel", "Integrar tecnología en todas las áreas", "Apagar las computadoras", "Usar solo el móvil"], c: 1 },
+            { q: "¿Qué es el Blockchain?", a: ["Una cadena de bloques segura", "Un juego de cubos", "Un tipo de moneda física", "Un virus de red"], c: 0 },
+            { q: "¿Qué es un prototipo?", a: ["El producto final", "Un modelo inicial de una idea", "Una falla del sistema", "Un manual de usuario"], c: 1 },
+            { q: "¿Qué es la Obsolescencia Programada?", a: ["Garantía de por vida", "Fin de vida útil planificado", "Actualización gratuita", "Reparación fácil"], c: 1 },
+            { q: "¿Qué es la biotecnología?", a: ["Robots biológicos", "Tecnología aplicada a procesos biológicos", "Estudiar plantas", "Medicina natural"], c: 1 },
+            { q: "¿Cuál es un beneficio de la automatización?", a: ["Más trabajo manual", "Mayor eficiencia y rapidez", "Menos tecnología", "Aumento de errores"], c: 1 },
+            { q: "¿Qué es el Open Source?", a: ["Código cerrado", "Software de código abierto", "Internet gratis", "Tienda de apps"], c: 1 },
+            { q: "¿Qué es la Ciberseguridad?", a: ["Poner candados físicos", "Protección de sistemas y redes", "Navegar sin antivirus", "Hackear vecinos"], c: 1 },
+            { q: "¿Qué es la Economía Circular?", a: ["Vender círculos", "Modelo de producción y consumo sostenible", "Gastar más dinero", "Comercio internacional"], c: 1 }
+        ];
+
+        let currentQ = 0;
+        let score = 0;
+        let wildcardUsed = false;
+
+        function startGame() {
+            showScreen('quiz-screen');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const question = questions[currentQ];
+            document.getElementById('question-text').innerText = question.q;
+            document.getElementById('score').innerText = score;
+            document.getElementById('q-count').innerText = currentQ + 1;
+            
+            const container = document.getElementById('options-container');
+            container.innerHTML = '';
+
+            question.a.forEach((text, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = `${String.fromCharCode(65 + index)}. ${text}`;
+                btn.onclick = () => checkAnswer(index, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(idx, btn) {
+            const correctIdx = questions[currentQ].c;
+            const buttons = document.querySelectorAll('.option-btn');
+            
+            buttons.forEach(b => b.disabled = true);
+
+            if (idx === correctIdx) {
+                btn.classList.add('correct');
+                score += 100;
+                setTimeout(() => {
+                    currentQ++;
+                    if (currentQ < questions.length) {
+                        loadQuestion();
+                    } else {
+                        endGame(true);
+                    }
+                }, 1000);
+            } else {
+                btn.classList.add('wrong');
+                buttons[correctIdx].classList.add('correct');
+                setTimeout(() => endGame(false), 1500);
+            }
+        }
+
+        function useWildcard() {
+            if (wildcardUsed) return;
+            
+            const correctIdx = questions[currentQ].c;
+            const buttons = Array.from(document.querySelectorAll('.option-btn'));
+            let removed = 0;
+
+            for (let i = 0; i < buttons.length; i++) {
+                if (i !== correctIdx && removed < 2) {
+                    buttons[i].classList.add('hidden');
+                    removed++;
+                }
+            }
+            wildcardUsed = true;
+            document.getElementById('wildcard-btn').disabled = true;
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function endGame(win) {
+            showScreen('end-screen');
+            const title = document.getElementById('end-title');
+            const msg = document.getElementById('end-msg');
+            
+            if (win) {
+                title.innerText = "¡FELICITACIONES!";
+                msg.innerText = `Has completado el desafío con ${score} puntos. ¡Eres un experto en innovación!`;
+            } else {
+                title.innerText = "FIN DEL JUEGO";
+                msg.innerText = `Te has equivocado. La innovación requiere precisión. Puntos finales: ${score}`;
+            }
+        }
+
+        function resetGame() {
+            currentQ = 0;
+            score = 0;
+            wildcardUsed = false;
+            document.getElementById('wildcard-btn').disabled = false;
+            showScreen('start-screen');
+        }
+    </script>
+</body>
+</html>
